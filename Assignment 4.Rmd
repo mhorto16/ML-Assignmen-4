@@ -1,0 +1,218 @@
+---
+title: "Assignment 4 K-Means Clustering"
+author: "Marvelle H"
+date: "2025-10-21"
+output: html_document
+---
+
+###Loading in any libraries needed
+
+```{r setup, include=FALSE}
+# Setup
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+```{r}
+# Libraries possibly needed for plotting
+library(stats)
+
+# For dataset
+library(dplyr)
+
+# for plot graph
+library(ggplot2)
+
+# Clustering
+library(factoextra)
+
+```
+
+#Loading the dataset Pharmaceticals
+
+```{r load-data}
+# Load the dataset (make sure it's in the same folder as this Rmd file)
+Pharmaceuticals <- read.csv("Pharmaceuticals.csv", stringsAsFactors = FALSE)
+
+# Preview the first few rows
+head(Pharmaceuticals, n= 21)
+
+# Check structure
+str(Pharmaceuticals)
+
+# Summary of data
+summary(Pharmaceuticals)
+
+
+```
+
+##Preparing the data for clustering
+
+#Selecting numeric columns 1-9 for clustering \# 3. Select and scale numeric variables
+
+```{r clean-scale}
+# Select numeric columns (1–9)
+X <- Pharmaceuticals[, 3:11]
+head(X)
+
+# Check structure and summary
+str(X)
+summary(X)
+
+# Check for missing values
+colSums(is.na(X))
+
+
+# Now scale the clean numeric data
+X_scaled <- scale(X)
+
+# View the first few rows
+head(X_scaled)
+
+```
+
+# 4. Determine optimal number of clusters
+
+```{r}
+
+
+
+#finding optimal k
+
+fviz_nbclust(X_scaled, kmeans, method = "wss") + 
+  ggtitle("Elbow of K")      
+
+
+```
+
+```{r}
+fviz_nbclust(X_scaled, kmeans, method = "silhouette") +
+  ggtitle("silhouette for k")
+
+
+```
+
+Interpretation for silhouette
+
+In the about graph, each point represents the possible number of clusters with the best separation. This shows that the highest average value would be k = 3.
+
+```{r Execution check}
+# Checking the chunk execution
+
+X <- Pharmaceuticals[, 3:11]
+X <- data.frame(lapply(X, function(x) as.numeric(as.character(x))))
+for (i in 1:ncol(X)) X[is.na(X[, i]), i] <- mean(X[, i], na.rm = TRUE)
+X_scaled <- scale(X)
+
+
+```
+
+# 5 Running K-means
+
+```{r kmeans, message=FALSE}
+
+
+set.seed(123)
+km3 <- kmeans(X_scaled, centers = 5, nstart = 10)
+
+km3
+
+
+```
+
+```{r}
+km3$centers
+km3$withinss
+```
+
+#Vizualization
+
+```{r}
+fviz_cluster(km3, data = X_scaled)
+```
+
+#Interpretation
+
+This plot shows how the 21 firms are grouped using the kmeans with 5 clusters.
+
+```{r pca, message=FALSE}
+# Perform PCA
+pc <- prcomp(X_scaled, scale. = TRUE)
+
+# Create a data frame with PCA results
+pca_df <- data.frame(
+  PC1 = pc$x[, 1],
+  PC2 = pc$x[, 2],
+  Cluster = as.factor(km3$cluster),
+  Firm = rownames(Pharmaceuticals)
+)
+
+head(pca_df)
+```
+
+```{r}
+cluster1_info <- Pharmaceuticals[Pharmaceuticals$Cluster == 1,]
+cluster1_info
+```
+
+```{r pca-visual, fig.width=7, fig.height=5}
+library(ggplot2)
+
+
+
+## Create a dataframe with PC1, PC2, and the cluster labels
+pca_df <- data.frame(
+  PC1 = pc$x[, 1],
+  PC2 = pc$x[, 2],
+  Cluster = as.factor(km3$cluster),
+  Firm = rownames(Pharmaceuticals)
+  )
+
+# Plot PCA scatter with labels
+ggplot(pca_df, aes(x = PC1, y = PC2, color = Cluster)) +
+  geom_point(size = 2) +
+  geom_text(aes(label = Firm), hjust = 0.4, vjust = -0.8, size = 2) +
+  labs(
+    title = "PCA Plot of Pharmaceutical Firms (K-means Clusters)",
+    x = "Principal Component 1",
+    y = "Principal Component 2",
+    color = ""
+  ) +
+  theme_minimal()
+```
+
+# 7 Visualization for unused variables 10-12
+
+```{r analyze-extra-vars}
+# Assuming columns 10–12 are:
+# 10: Median recommendation
+# 11: Headquarters location
+# 12: Stock exchange
+
+# Add cluster assignments to the main data frame
+Pharmaceuticals$Cluster <- as.factor(km3$cluster)
+
+# View cross-tabs and summaries for these categorical variables
+table(Pharmaceuticals$Cluster, Pharmaceuticals[, 12])  # Median recommendation
+table(Pharmaceuticals$Cluster, Pharmaceuticals[, 13])  # Headquarters
+table(Pharmaceuticals$Cluster, Pharmaceuticals[, 14])  # Stock exchange
+```
+
+# Interpretation
+
+A. Using the kmeans clustering on the 9 numerical financial variables to group the 21 firms. All of the variables are standardized to prevent large variables from swaying the results. The elbow and silhouette plots shows a reasonable option for five clusters to gather more differences across the firms.
+
+B.The five clusters shows the different company types. One being profitable, another as medium sized with average profits, another small but fast growing and risky, with the last 2 showing mixed results such as low profits but steady assets and the other showing average risks and returns.
+
+C. There is somewhat of a pattern that I have observed. Firms that are in the most profitable clusters are generally based in the United States and are publicly traded on the major exchanges NYSE and NASDAQ. It also shows a pattern that smaller high growth firms are more likely to be international and listed on secondary markets.
+
+D.  
+
+Cluster !: "Established" - Large firms, strong profits, stable returns
+
+Cluster 2: "Balanced" - Medium sized firms, moderate profits
+
+Cluster 3: "High Growth Potential" - Very volatile, but strong growth potential
+
+Cluster 4: "Stable" - Steady profits, very limited risks
+
+Cluster 5: "Developing" - Smaller firms, rising growth potential, new or restructuring firms
